@@ -2032,25 +2032,26 @@ class Comfort2(mqtt.Client):
                 time.sleep(0.1)
                 self.UpdateBatteryStatus()
 
-            #if AUTO_TIMERS.strip().lower() == 'true':       #Create all timers on first login if AUTO_TIMERS is set to True. This will overwrite any existing timers.
-            for timer_number in COMFORT_TIMERRANGE:
-                _time = datetime.now().replace(microsecond=0).isoformat()
-                try:
-                    _name = timer_properties[str(timer_number)] if TIMERMAPFILE else "timer" + str(timer_number)
-                except KeyError as e:
-                    _name = "timer" + str(timer_number)
-                _name = str(_name)[:16]         # Protect against name overflow. Comfort only allows 16 characters for timer names.
-                MQTT_MSG=json.dumps({"time": _time, 
-                                     "name": _name,
-                                     "value": 0,
-                                     "state": 0
-                                    })
-                self.publish(COMFORTTIMERSTOPIC % timer_number, MQTT_MSG,qos=2,retain=False)
-                time.sleep(0.01)    # 10mS delay between commands
-            #else:       #Cleanup all timers on first login if AUTO_TIMERS is set to False. This will overwrite any existing timers.
-            #    for timer_number in COMFORT_TIMERRANGE:
-            #        self.publish(COMFORTTIMERSTOPIC % timer_number, None, qos=2, retain=True)
-            #        time.sleep(0.1)
+            #Timers can get very busy. 64 running timers sends lots of MQTT messages. Do not process TR commands unless enabled.
+            if AUTO_TIMERS.strip().lower() == 'true':       #Create all timers on first login if AUTO_TIMERS is set to True. This will overwrite any existing timers.
+                for timer_number in COMFORT_TIMERRANGE:
+                    _time = datetime.now().replace(microsecond=0).isoformat()
+                    try:
+                        _name = timer_properties[str(timer_number)] if TIMERMAPFILE else "timer" + str(timer_number)
+                    except KeyError as e:
+                        _name = "timer" + str(timer_number)
+                    _name = str(_name)[:16]         # Protect against name overflow. Comfort only allows 16 characters for timer names.
+                    MQTT_MSG=json.dumps({"time": _time, 
+                                         "name": _name,
+                                         "value": 0,
+                                         "state": 0
+                                        })
+                    self.publish(COMFORTTIMERSTOPIC % timer_number, MQTT_MSG,qos=2,retain=False)
+                    time.sleep(0.01)    # 10mS delay between commands
+            else:       #Cleanup all timers on first login if AUTO_TIMERS is set to False. This will overwrite any existing timers.
+                for timer_number in COMFORT_TIMERRANGE:
+                    self.publish(COMFORTTIMERSTOPIC % timer_number, None, qos=2, retain=True)
+                    time.sleep(0.1)
 
     def UpdateBatteryStatus(self):
         global device_properties
