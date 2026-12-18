@@ -321,9 +321,9 @@ group.add_argument(
     help="Set Comfort Date and Time flag, 'True'|'False'. [default: 'False']")
 
 group.add_argument(
-    '--auto-timers',
+    '--alarm-timers',
     type=boolean_string, default='false',
-    help="Auto Generate Timer Report entities, 'True'|'False'. [default: 'False']")
+    help="Generate Timer Report (TR) entities, 'True'|'False'. [default: 'False']")
 
 group = parser.add_argument_group('Comfort Alarm options')
 group.add_argument(
@@ -477,7 +477,7 @@ COMFORT_INPUTS=int(option.alarm_inputs) if validate_port(option.alarm_inputs,8,M
 COMFORT_OUTPUTS=int(option.alarm_outputs) if validate_port(option.alarm_outputs,0,MAX_OUTPUTS) else 0
 COMFORT_RESPONSES=int(option.alarm_responses) if validate_port(option.alarm_responses,0,MAX_RESPONSES) else 0
 COMFORT_TIME=str(option.comfort_time)
-AUTO_TIMERS=str(option.auto_timers)             # If True then auto-create timer1-64 (COMFORT_TIMERS) entities. If False, timer entities must be manually created.``
+ALARM_TIMERS=str(option.alarm_timers)             # If True then auto-create timer1-64 (COMFORT_ALARM_TIMER) entities.
 
 COMFORT_RIO_INPUTS=int(option.alarm_rio_inputs) if validate_port(option.alarm_rio_inputs,0,120) else 0
 COMFORT_RIO_OUTPUTS=int(option.alarm_rio_outputs) if validate_port(option.alarm_rio_outputs,0,120) else 0
@@ -562,7 +562,7 @@ logger.debug('MQTT_CLIENT_CERT = %s', MQTT_CLIENT_CERT)
 logger.debug('MQTT_CLIENT_KEY = %s', MQTT_CLIENT_KEY)    
 
 logger.debug('MQTT_LOG_LEVEL = %s', MQTT_LOG_LEVEL)
-logger.debug('AUTO_TIMERS = %s', AUTO_TIMERS)
+logger.debug('ALARM_TIMERS = %s', ALARM_TIMERS)
 logger.debug('COMFORT_TIME= %s', COMFORT_TIME)
 
 # Map HA variables to internal variables.
@@ -2033,7 +2033,7 @@ class Comfort2(mqtt.Client):
                 self.UpdateBatteryStatus()
 
             #Timers can get very busy. 64 running timers sends lots of MQTT messages. Do not process TR commands unless enabled.
-            if AUTO_TIMERS.strip().lower() == 'true':       #Create all timers on first login if AUTO_TIMERS is set to True. This will overwrite any existing timers.
+            if ALARM_TIMERS.strip().lower() == 'true':       #Create all timers on first login if ALARM_TIMERS is set to True. This will overwrite any existing timers.
                 for timer_number in COMFORT_TIMERRANGE:
                     _time = datetime.now().replace(microsecond=0).isoformat()
                     try:
@@ -2048,7 +2048,7 @@ class Comfort2(mqtt.Client):
                                         })
                     self.publish(COMFORTTIMERSTOPIC % timer_number, MQTT_MSG,qos=2,retain=False)
                     time.sleep(0.01)    # 10mS delay between commands
-            else:       #Cleanup all timers on first login if AUTO_TIMERS is set to False. This will overwrite any existing timers.
+            else:       #Cleanup all timers on first login if ALARM_TIMERS is set to False. This will overwrite any existing timers.
                 for timer_number in COMFORT_TIMERRANGE:
                     self.publish(COMFORTTIMERSTOPIC % timer_number, None, qos=2, retain=True)
                     time.sleep(0.1)
@@ -2571,8 +2571,6 @@ class Comfort2(mqtt.Client):
 
         global SAVEDTIME
 
-#        test = device_properties['ComfortFileSystem']
-
         MQTT_DEVICE = { "name": models[int(device_properties['ComfortFileSystem'])] if file_exists and int(device_properties['ComfortFileSystem']) in models else "Unknown",
                             "identifiers": ["comfort_device"],
                             "manufacturer":"Cytech Technology Pte Ltd.",
@@ -2584,11 +2582,21 @@ class Comfort2(mqtt.Client):
                         }
         
         if BROKERCONNECTED == True:
-            if AUTO_TIMERS.strip().lower() == 'true':
+            if ALARM_TIMERS.strip().lower() == 'true':
+
                 for timer_number in COMFORT_TIMERRANGE:
                     discoverytopic = "homeassistant/sensor/comfort2mqtt/timer" + str(timer_number) + "/config"
                     _name = timer_properties[str(timer_number)] if TIMERMAPFILE else "Timer{:02d}".format(timer_number)
-                    MQTT_MSG=json.dumps({"name": _name,             # "Timer " + str(timer_number),
+                    _object_id = "timer" + str(timer_number)
+
+                    TIMER_DEVICE = { "name": _name,
+                                     "identifiers": [DOMAIN + "_timer" + str(timer_number)],
+                                     "manufacturer": MQTT_DEVICE["manufacturer"],
+                                     "model": "Timer",
+                                     "via_device": MQTT_DEVICE["identifiers"][0]   # "comfort_device"
+                                    }
+
+                    MQTT_MSG=json.dumps({"name": _name,     ##"Timer " + str(timer_number),
                                          "unique_id": DOMAIN+"_"+discoverytopic.split('/')[3],
                                          "default_entity_id": "sensor."+DOMAIN+"_"+discoverytopic.split('/')[3],
                                          "availability_topic": ALARMAVAILABLETOPIC,
@@ -2606,13 +2614,43 @@ class Comfort2(mqtt.Client):
                                          "qos": 2,
                                          "device": MQTT_DEVICE
                                         })
+
+                    
                     self.publish(discoverytopic, MQTT_MSG, qos=2, retain=True)      # Retain auto-generated timer entities.
                     time.sleep(0.1)
-            else:   # Cleanup any existing timers if AUTO_TIMERS is set to False. This will overwrite any existing timers.
+                    ##discoverytopic = "homeassistant/binary_sensor/comfort2mqtt/timer" + str(timer_number) + "_running/config"
+
+##                                          "json_attributes_template": "{% set v = value_json.value | int(0) %}{% set d = ('%d:%02d:%02d' | format(v // 3600, (v % 3600) // 60, v % 60)) if v >= 3600 else ('%d:%02d' | format(v // 60, v % 60)) %}{{ dict(value_json, display=d) | tojson }}",
+
+
+                    ##discoverytopic = "homeassistant/binary_sensor/comfort2mqtt/" + _object_id + "/config"
+                    ##MQTT_MSG=json.dumps({"name": _name,
+                    ##                     "unique_id": DOMAIN + "_" + _object_id,
+                    ##                     "default_entity_id": "binary_sensor."+ DOMAIN + "_" + _object_id,
+                    ##                     "availability_topic": ALARMAVAILABLETOPIC,
+                    ##                     "payload_available": "1",
+                    ##                     "payload_not_available": "0",
+                    ##                     "state_topic": DOMAIN + "/" + _object_id,
+                    ##                     "value_template": "{{ 'ON' if (value_json.state | int(0)) > 0 else 'OFF' }}",
+                    ##                     "payload_on": "ON",
+                    ##                     "payload_off": "OFF",
+                    ##                     "json_attributes_topic": DOMAIN + "/" + _object_id,
+                    ##                     "json_attributes_template": "{% set v = value_json.value | int(0) %}{% set d = ('%d:%02d:%02d' | format(v // 3600, (v % 3600) // 60, v % 60)) if v >= 3600 else ('%d:%02d' | format(v // 60, v % 60)) %}{{ dict(value_json, display=d, status=('Running' if v > 0 else 'Stopped'), summary=(('Running ' ~ d) if v > 0 else 'Stopped')) | tojson }}",
+                    ##                     "device_class": "running",
+                    ##                     "qos": 2,
+                    ##                     "device": TIMER_DEVICE
+                    ##                    })
+                    ##self.publish(discoverytopic, MQTT_MSG, qos=2, retain=True)      # Retain auto-generated timer entities.
+                    ##time.sleep(0.1)
+
+            else:   # Cleanup any existing timers if ALARM_TIMERS is set to False. This will overwrite any existing timers.
                 for timer_number in COMFORT_TIMERRANGE:
                     discoverytopic = "homeassistant/sensor/comfort2mqtt/timer" + str(timer_number) + "/config"
                     self.publish(discoverytopic, None, qos=2, retain=True)
                     time.sleep(0.1)
+                    ##discoverytopic = "homeassistant/binary_sensor/comfort2mqtt/timer" + str(timer_number) + "/config"
+                    ##self.publish(discoverytopic, None, qos=2, retain=True)
+                    ##time.sleep(0.1)
 
     def check_string(self, s):
 
@@ -3131,7 +3169,7 @@ class Comfort2(mqtt.Client):
         global SupportedFirmware
 
         global ALARMSTATE
-        global AUTO_TIMERS
+        global ALARM_TIMERS
 
         global ADDON_VERSION
         global ALPINE_VERSION
@@ -3300,16 +3338,16 @@ class Comfort2(mqtt.Client):
                                                     })
                                 self.publish(ALARMSENSORTOPIC % ipMsgSR.counter, MQTT_MSG,qos=2,retain=False)    # 19/8/2024 Changed to False
 
-                            elif line[1:3] == "TR":     # Timer Reports 'TR' is not fully supported as Comfort stops the reports after a while.
+                            elif line[1:3] == "TR":     # Timer Reports 'TR'
                                 result = self.validate_hex_in_list(line[3:5], "1-64")
-                                if result and AUTO_TIMERS.strip().lower() == 'true':       # Only process TR reports if Auto Timers is enabled. Otherwise ignore.
+                                if result and ALARM_TIMERS.strip().lower() == 'true':       # Only process TR reports if Alarm Timers is enabled. Otherwise ignore.
                                     ipMsgTR = ComfortTRReport(line[1:])
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     _name = timer_properties[str(ipMsgTR.timer)] if TIMERMAPFILE else "timer" + str(ipMsgTR.timer)
                                     MQTT_MSG=json.dumps({"time": _time, 
                                                          "name": _name, 
-                                                         "value": ipMsgTR.value,
-                                                         "state": ipMsgTR.state
+                                                         "value": min(32767, max(0, ipMsgTR.value)),
+                                                         "state": 0 if ipMsgTR.value < 0 else ipMsgTR.state
                                                         })
                                     self.publish(COMFORTTIMERSTOPIC % ipMsgTR.timer, MQTT_MSG,qos=2,retain=False)
                                     time.sleep(0.01)

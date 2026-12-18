@@ -124,8 +124,8 @@ if [ "${COMFORT_TIME}" != "null" ]; then
     COMFORT_ARGS="${COMFORT_ARGS} --comfort-time ${COMFORT_TIME}"
 fi
 
-if [ "${AUTO_TIMERS}" != "null" ]; then
-    COMFORT_ARGS="${COMFORT_ARGS} --auto-timers ${AUTO_TIMERS}"
+if [ "${ALARM_TIMERS}" != "null" ]; then
+    COMFORT_ARGS="${COMFORT_ARGS} --alarm-timers ${ALARM_TIMERS}"
 fi
 
 if [ "${MQTT_LOG_LEVEL}" != "null" ]; then
