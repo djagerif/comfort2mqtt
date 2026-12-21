@@ -988,8 +988,8 @@ class ComfortAMSystemAlarmReport(object):
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
-            ## elif self.alarm == 5: self.message = "Duress"; self.triggered = False      # Hide this message from the user. Only for Comfort to know. Disabled Triggered state.
-            elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
+            elif self.alarm == 5: self.message = "Duress"; self.triggered = False     
+            ##elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -1017,8 +1017,8 @@ class ComfortAMSystemAlarmReport(object):
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
-            ## elif self.alarm == 5: self.message = "Duress"; self.triggered = False
-            elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
+            elif self.alarm == 5: self.message = "Duress"; self.triggered = False
+            ##elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -3563,9 +3563,10 @@ class Comfort2(mqtt.Client):
                                 
                                 amMsg = ComfortAMSystemAlarmReport(line[1:])
                                 DuressFlag = True if amMsg.alarm == 5 else False
-                                logging.warning(amMsg.message) if not DuressFlag else None                          # If message is Duress then hide log entry.
-                                #if amMsg.parameter <= int(COMFORT_INPUTS):
-                                self.publish(ALARMMESSAGETOPIC, amMsg.message, qos=1, retain=True)
+                                logging.warning(amMsg.message) if not DuressFlag else None      # If message is Duress then hide log entry.
+                                logging.debug(amMsg.message) if DuressFlag else None            # If message is Duress then log debug entry.
+                                self.publish(ALARMMESSAGETOPIC, amMsg.message if not DuressFlag else "Security Off, User " + str(amMsg.parameter), qos=1, retain=True)
+                                
                                 if amMsg.triggered and not DuressFlag:
                                     self.publish(ALARMSTATETOPIC, "triggered", qos=1, retain=False)     # Original message
 
