@@ -1,17 +1,17 @@
 ## [1.6.4] - Busy
 
  - Investiagte DURESS disarm messages. Might need to be hidden. Search for all entries called "Duress" and rename or block log entry to Disarmed.
- - Add Timer Reports again. Generate Home Assistant config entries for all of them. Remove entities if unselected. Send blank MQTT message to cleanup broker. Investigate config sensor entries. topics created in UpdateDeviceInfo, it must be moved elsewhere !!!!
+ 
 
 ### Added
  - Use Home Assistant REMOTE_CODE feature to no longer require a hard-coded PIN in Home Assistant. See breaking changes and DOCS.md for updated alarm_control_panel configuration.
  - Automatic creation of 'Bypass Open Zones' control button during discovery. This is the '#' key required to Force Arm with Open Zones. You no longer need a manual button configuration in Home Assistant.
  - Automatic creation of 'Alarm Control Panel' using new REMOTE_CODE key setting during discovery. You no longer need a user-created Alarm Control Panel configuration in Home Assistant unless you have a custom Alarm Control Panel configured that suits your needs.
- - Added `Remote AWAY Arm`, `Panic Alarm` and `Fire Alarm` buttons to auto-discovery.
- - Timers are now supported via optional auto-generated `Timer Report` entities. When disabled, entities and MQTT topics are removed.
+ - Added `Remote AWAY Arm`, `Panic Alarm` and `Fire Alarm` buttons to auto-discovery. With Remote AWAY Arm you don't need to exit via the Entry/Exit door but you still have to bypass any open zones if found.
+ - Timers are now supported via auto-generated `Timer Report` entities. When disabled, entities and MQTT topics are removed.
  
 ### Breaking Changes
- - Comfort Login PIN can now be set to a user without Disarm rights (eg. User 02). The Disarm function can now use a different Comfort PIN (from a user with Disarm rights) entered via the Home Assistant keypad. This also enables usage of the Duress code if need be. You can remove the hard-coded PIN, from the configuration.yaml file as per below, and replace it with "REMOTE_CODE" and the updated command_template. Alternatively, use the newly created Alarm Control Panel created automatically from release 1.7.0 onwards.
+ - The App Login PIN to Comfort can now be set to a user without Disarm rights (eg. User 02). The Disarm function can use a different Comfort PIN as used to login from the App and can be entered using the Home Assistant keypad. This enables the use of the Duress code if need be. You can remove the hard-coded PIN from your configuration.yaml file, as per the sample below, and replace it with "REMOTE_CODE" and the updated command_template. Alternatively, use the newly auto-created Alarm Control Panel from release 1.7.0 onwards.
  
       ```
       #code: !secret alarm_pin
@@ -19,14 +19,14 @@
       command_template: >
         {"action": "{{ action }}", "code": "{{ code }}"}
       ```
-###  Note:
-The Comfort Disarm PIN is not stored in the App, it does however appear in the MQTT Broker and can be decoded when captured on the LAN. Make sure your MQTT Broker is secure and not accessible from the Internet and use Secure MQTT transport where possible. Comfort unfortunately does not have encryption capabilities between Home Assistant and the UCM/Eth03 LAN interface.
+###  Important Note:
+The Comfort Disarm PIN is not stored in the App, it does however appear in the MQTT Broker. Make sure your MQTT Broker is secure and not accessible from the Internet and use Secure MQTT transport where possible. Comfort unfortunately does not have encryption capabilities between Home Assistant and the UCM/Eth03 LAN interface and any communications to/from Comfort is unencrypted.
 
 ### Changed
  - Migrated from addon_config to app_config as per Home Assistant requirements. Updated DOCS.md.
  - Logging now saves only three 5M log files. Old logs are deleted to prevent logs from filling up disk space.
  - Updated DOCS.md to include the new Force Arm '#' key topic in MQTT.
- - DISARM method changed from m!00 to sending individual PIN code digits. This was due to UCM/WiFi not handling the m!00 command correctly. UCM/Eth03 is still the recommended connectivity method.
+ - DISARM method changed from m!00 to sending individual PIN code digits. This was due to UCM/WiFi not handling the m!00 command correctly. UCM/Eth03 is still the only recommended connectivity method.
  - Update Configuration option names to include `(required)` for options that must be set by the user.
  - Reset MQTT bypass_open_zones status on Disarm.
  - Update MQTT Device `configuration_url`.

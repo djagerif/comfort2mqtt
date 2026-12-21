@@ -988,7 +988,8 @@ class ComfortAMSystemAlarmReport(object):
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
-            elif self.alarm == 5: self.message = "Duress"       # Hide this message from the user. Only for Comfort to know.
+            ## elif self.alarm == 5: self.message = "Duress"; self.triggered = False      # Hide this message from the user. Only for Comfort to know. Disabled Triggered state.
+            elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -1016,7 +1017,8 @@ class ComfortAMSystemAlarmReport(object):
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
-            elif self.alarm == 5: self.message = "Duress"
+            ## elif self.alarm == 5: self.message = "Duress"; self.triggered = False
+            elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -1359,7 +1361,17 @@ class Comfort2(mqtt.Client):
             return data, ""
         if isinstance(data, dict):
             action = data.get("action")
-            code = data.get("code", "")
+            ##code = data.get("code", "")
+            
+            code = data.get("code")
+            if code is None:
+                code = ""
+            elif not isinstance(code, str):
+                return None, ""
+
+            if code and not re.fullmatch(r"[0-9]{4,6}", code):
+                return None, ""
+
             if not isinstance(action, str):
                 return None, ""
             if not isinstance(code, str):
@@ -1526,7 +1538,7 @@ class Comfort2(mqtt.Client):
         if msg.topic == ALARMCOMMANDTOPIC:
 
             msgstr, code = self.parse_alarm_command(msg.payload)
-            if msgstr is None:
+            if msgstr == None:
                 logger.debug("Ignoring unusable payload on the alarm command topic.")
                 return
 
@@ -2303,7 +2315,8 @@ class Comfort2(mqtt.Client):
                             })
         self.publish(discoverytopic, MQTT_MSG, qos=2, retain=False)
         time.sleep(0.1)
-
+## Old command_template below was not compatible with Home Assistant 2023.10 and above. It has been replaced with a new command_template that includes a default value for the code field.        
+##  "command_template": "{\"action\": {{ action | tojson }}, \"code\": {{ (code or null) | tojson }}}",
         discoverytopic = "homeassistant/alarm_control_panel/comfort2mqtt/config"
         MQTT_MSG=json.dumps({"name": "Alarm Control Panel",
                              "unique_id": DOMAIN+"_"+discoverytopic.split('/')[1],
@@ -2312,7 +2325,7 @@ class Comfort2(mqtt.Client):
                              "availability_mode": "all",
                              "state_topic": ALARMSTATETOPIC,
                              "command_topic": ALARMCOMMANDTOPIC,
-                             "command_template": "{\"action\": {{ action | tojson }}, \"code\": {{ (code or \"\") | tojson }}}",
+                             "command_template": "{\"action\": {{ action | tojson }}, \"code\": {{ code | default('', true) | tojson }}}",
                              "payload_available": "1",
                              "payload_not_available": "0",
                              "payload_press": "1",
@@ -3175,6 +3188,8 @@ class Comfort2(mqtt.Client):
         global ALPINE_VERSION
         global ADDON_SLUG
 
+        global DuressFlag       # Used to signal if Duress Code was enetered. This is used to suppress the Duress Alarm if Duress Code was entered.
+
         signal.signal(signal.SIGTERM, self.exit_gracefully)
         if os.name != 'nt':
             signal.signal(signal.SIGQUIT, self.exit_gracefully)
@@ -3427,8 +3442,12 @@ class Comfort2(mqtt.Client):
 
                             elif line[1:3] == "S?":
                                 SMsg = ComfortS_SecurityModeReport(line[1:])
-                                self.publish(ALARMSTATUSTOPIC, SMsg.modename,qos=1,retain=True)     # Idle, Alert etc.
-                                ALARMSTATE = SMsg.mode         # Save Numerical state.
+                                if SMsg.mode == 3 and DuressFlag == True:   #Alarm or S?03
+                                    self.publish(ALARMSTATUSTOPIC, "Idle",qos=1,retain=True)
+                                    ALARMSTATE = 0         # Set Alarm State to Idle or 0
+                                else:
+                                    self.publish(ALARMSTATUSTOPIC, SMsg.modename,qos=1,retain=True)     # Idle, Alert etc.
+                                    ALARMSTATE = SMsg.mode         # Save Numerical state.
 
                             elif line[1:3] == "V?":
                                 VMsg = ComfortV_SystemTypeReport(line[1:])
@@ -3541,11 +3560,13 @@ class Comfort2(mqtt.Client):
                                 self.publish(ALARMSTATETOPIC, ALARMSTATUS, qos=2, retain=False)
 
                             elif line[1:3] == "AM":    # AM/AR for Non-Detector alarms
+                                
                                 amMsg = ComfortAMSystemAlarmReport(line[1:])
-                                logging.warning(amMsg.message)                          # If message is Duress then hide log entry.
+                                DuressFlag = True if amMsg.alarm == 5 else False
+                                logging.warning(amMsg.message) if not DuressFlag else None                          # If message is Duress then hide log entry.
                                 #if amMsg.parameter <= int(COMFORT_INPUTS):
                                 self.publish(ALARMMESSAGETOPIC, amMsg.message, qos=1, retain=True)
-                                if amMsg.triggered:
+                                if amMsg.triggered and not DuressFlag:
                                     self.publish(ALARMSTATETOPIC, "triggered", qos=1, retain=False)     # Original message
 
                             #elif line[1:3] == "AL":     # Under development (Alarm Type Report)

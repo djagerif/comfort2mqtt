@@ -264,9 +264,9 @@ When the App is fully configured and running, there will be two new MQTT Devices
 
 ![image](https://github.com/user-attachments/assets/faeaa08b-c8f6-43db-a946-46ee9762b35b)
 
-#### Timer Support (Optional) 
+#### Timer Support
 
-If you enabled the optional `Timer` object support then all 64 MQTT Timer  topics and Home Assistant entities will be created. If the CCLX file has been loaded it will also enrich the Timer Name field with the configured timer CCLX name. TR (Timer Report) command processing is also enabled only when you have enabled Timer support.
+If you enabled the `Timer Report` object support then all 64 MQTT Timer topics and Home Assistant entities will be created. If the CCLX file has been loaded it will also enrich the Timer Name field with the configured timer CCLX name. TR (Timer Report) command processing is also enabled only when you have enabled Timer support.
 
 ## Home Assistant - Bypass Open Zones `#` button
 
