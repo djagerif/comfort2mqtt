@@ -113,6 +113,7 @@ INT16_RANGE = range(-32768, 32768)
 
 device_properties = {}
 module_properties = {}
+dialer_properties = {}
 
 file_exists  = False
 ACFail = False              # Indicates ACFail status.
@@ -3074,7 +3075,7 @@ class Comfort2(mqtt.Client):
                 name = dialer.attrib.get('Name')[:16] if dialer.attrib.get('Name') else ''
                 number = dialer.attrib.get('Number')[:3] if dialer.attrib.get('Number') else ''
 
-                if self.CheckIndexNumberFormat(number):
+                if self.CheckIndexNumberFormat(number,2,0):
                     DIALERMAPFILE = True               
                 else:
                     number = ''
