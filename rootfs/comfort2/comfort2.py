@@ -107,11 +107,13 @@ FLAGMAPFILE = False
 DEVICEMAPFILE = False
 USERMAPFILE = False
 TIMERMAPFILE = False
+DIALERMAPFILE = False
 
 INT16_RANGE = range(-32768, 32768)
 
 device_properties = {}
 module_properties = {}
+
 file_exists  = False
 ACFail = False              # Indicates ACFail status.
 
@@ -968,6 +970,18 @@ class ComfortS_SecurityModeReport(object):
 class ComfortERArmReadyNotReady(object):
     def __init__(self, data={}):
         self.zone = int(data[2:4],16)
+
+class ComfortDI_DialReport(object):
+    def __init__(self, data={}):
+        self.index = int(data[2:4],16)
+        self.mode = int(data[4:6],16)
+        try:
+            if self.mode == 0: self.message = "Dial Out Acknowledge Timeout"
+            elif self.mode == 1: self.message = "Dial Out Initiated to " + str(dialer_properties[str(self.index)]) if DIALERMAPFILE else "Dial Out Initiated to Index [" + str(self.index) + "]"
+            elif self.mode == 2: self.message = "Dial Out Acknowledged"
+            else: self.message = "Unknown Dial Report State or Index"     # Should never happen.
+        except KeyError:
+            self.message = "Unknown Dial Report State or Index"     # Should never happen.
 
 class ComfortAMSystemAlarmReport(object):
     def __init__(self, data={}):
@@ -2771,6 +2785,7 @@ class Comfort2(mqtt.Client):
         global DEVICEMAPFILE
         global USERMAPFILE
         global TIMERMAPFILE
+        global DIALERMAPFILE
         
         global input_properties
         global counter_properties
@@ -2782,6 +2797,7 @@ class Comfort2(mqtt.Client):
         global user_properties
         global timer_properties
         global module_properties
+        global dialer_properties
         
         if file.is_file():
             file_stats = os.stat(file)
@@ -3051,6 +3067,30 @@ class Comfort2(mqtt.Client):
                     pass
                     # Skip any invalid UCM entries in CCLX file.
                     # logger.error("Invalid or Unknown UCM/%s (%s) at ID# %s, ProductType %s detected in '%s'.", module_type, name, number, producttype, COMFORT_CCLX_FILE)
+
+            for dialer in root.iter('PhoneNumber'):
+                name = ''
+                number = ''
+                name = dialer.attrib.get('Name')[:16] if dialer.attrib.get('Name') else ''
+                number = dialer.attrib.get('Number')[:3] if dialer.attrib.get('Number') else ''
+
+                if self.CheckIndexNumberFormat(number):
+                    DIALERMAPFILE = True               
+                else:
+                    number = ''
+                    logger.error("Invalid Dialer Number detected in '%s'.", file)
+                    DIALERMAPFILE = False
+                    break
+                if self.CheckZoneNameFormat(name): 
+                    DIALERMAPFILE = True              
+                else:
+                    name = ''
+                    logger.error("Invalid Dialer Name detected in '%s'.", file)
+                    DIALERMAPFILE = False             
+                    break
+
+                # Add the truncated value to the dictionary
+                dialer_properties[number] = name
 
         else:
             device_properties['CustomerName'] = None
@@ -3594,6 +3634,11 @@ class Comfort2(mqtt.Client):
                                 arMsg = ComfortARSystemAlarmReport(line[1:])
                                 self.publish(ALARMMESSAGETOPIC, arMsg.message,qos=1,retain=True)
                                 #logging.info(arMsg.message)        # Removed logging for AR as it duplicates messages.
+
+                            elif line[1:3] == "DI":
+                                diMsg = ComfortDI_DialReport(line[1:])
+                                self.publish(ALARMMESSAGETOPIC, diMsg.message,qos=1,retain=True)
+                                logging.error(diMsg.message) if diMsg.index > 8 or diMsg.mode > 2 else logging.info(diMsg.message)   
 
                             elif line[1:3] == "EX":
                                 exMsg = ComfortEXEntryExitDelayStarted(line[1:])

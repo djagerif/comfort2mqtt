@@ -1,6 +1,7 @@
 ## [1.6.4] - Busy
 
  - Investiagte DURESS disarm messages. Might need to be hidden. Search for all entries called "Duress" and rename or block log entry to Disarmed.
+ - Add DI support.
  
 
 ### Added
