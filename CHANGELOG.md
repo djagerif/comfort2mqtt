@@ -1,6 +1,6 @@
 ## [1.6.4] - Busy
 
- - Investiagte DURESS disarm messages. Might need to be hidden. Search for all entries called "Duress" and rename or block log entry to Disarmed.
+ - Investiagte DURESS disarm messages. Might need to be hidden. Search for all entries called "Duress" and rename or block log entry to Disarmed. Disarm with Duress Code hides all instances of Duress except in the LOG. The Duress entry is visible in the LOG when DEBUG log level is selected. It is not recommended to run the App with DEBUG log level.
  - Add DI support.
  
 
@@ -8,6 +8,7 @@
  - Use Home Assistant REMOTE_CODE feature to no longer require a hard-coded PIN in Home Assistant. See breaking changes and DOCS.md for updated alarm_control_panel configuration.
  - Automatic creation of 'Bypass Open Zones' control button during discovery. This is the '#' key required to Force Arm with Open Zones. You no longer need a manual button configuration in Home Assistant.
  - Automatic creation of 'Alarm Control Panel' using new REMOTE_CODE key setting during discovery. You no longer need a user-created Alarm Control Panel configuration in Home Assistant unless you have a custom Alarm Control Panel configured that suits your needs.
+ - Alarm Control panel has an optional setting for Code Required for ARM. Default is False.
  - Added `Remote AWAY Arm`, `Panic Alarm` and `Fire Alarm` buttons to auto-discovery. With Remote AWAY Arm you don't need to exit via the Entry/Exit door but you still have to bypass any open zones if found.
  - Timers are now supported via auto-generated `Timer Report` entities. When disabled, entities and MQTT topics are removed.
  

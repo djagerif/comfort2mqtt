@@ -101,3 +101,6 @@ configuration:
     name: Set Comfort Time and Date.
     description: >-
       Set Cytech Comfort Time and Date on successful logon and once a day at midnight (Default is False).
+  alarm_code_required_for_arm:
+    name: Alarm Control Panel - Code Required for ARM
+    description: Require a PIN to arm the alarm. (Default is False).

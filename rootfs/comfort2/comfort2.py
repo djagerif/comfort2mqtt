@@ -354,6 +354,11 @@ group.add_argument(
     type=int, default=0,
     help="Number of SCS/RIO Outputs, values from 0 - 120. [default: '0']")
 
+group.add_argument(
+    '--alarm-code-required-for-arm',
+    type=bool, default=False,
+    help="Require a PIN to arm the system. [default: 'False']")
+
 group = parser.add_argument_group('Logging options')
 group.add_argument(
     '--verbosity',
@@ -481,6 +486,7 @@ COMFORT_OUTPUTS=int(option.alarm_outputs) if validate_port(option.alarm_outputs,
 COMFORT_RESPONSES=int(option.alarm_responses) if validate_port(option.alarm_responses,0,MAX_RESPONSES) else 0
 COMFORT_TIME=str(option.comfort_time)
 ALARM_TIMERS=str(option.alarm_timers)             # If True then auto-create timer1-64 (COMFORT_ALARM_TIMER) entities.
+ALARM_CODE_REQUIRED_FOR_ARM=str(option.alarm_code_required_for_arm)  # If True then require a PIN to arm the system.
 
 COMFORT_RIO_INPUTS=int(option.alarm_rio_inputs) if validate_port(option.alarm_rio_inputs,0,120) else 0
 COMFORT_RIO_OUTPUTS=int(option.alarm_rio_outputs) if validate_port(option.alarm_rio_outputs,0,120) else 0
@@ -566,7 +572,10 @@ logger.debug('MQTT_CLIENT_KEY = %s', MQTT_CLIENT_KEY)
 
 logger.debug('MQTT_LOG_LEVEL = %s', MQTT_LOG_LEVEL)
 logger.debug('ALARM_TIMERS = %s', ALARM_TIMERS)
-logger.debug('COMFORT_TIME= %s', COMFORT_TIME)
+logger.debug('COMFORT_TIME = %s', COMFORT_TIME)
+
+logger.debug('ALARM_CODE_REQUIRED_FOR_ARM = %s', ALARM_CODE_REQUIRED_FOR_ARM)
+
 
 # Map HA variables to internal variables.
 
@@ -2351,8 +2360,8 @@ class Comfort2(mqtt.Client):
                                  "arm_vacation",
                                  "arm_custom_bypass"
                                 ],
-                             "code_arm_required": "false",
-                             "code_disarm_required": "true",
+                             "code_arm_required": ALARM_CODE_REQUIRED_FOR_ARM,
+                             "code_disarm_required": "True",
                              "code": "REMOTE_CODE",
                              "qos": "2",
                              "device": MQTT_DEVICE
