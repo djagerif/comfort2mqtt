@@ -137,8 +137,6 @@ if [ "${ALARM_CODE_REQUIRED_FOR_ARM}" != "null" ]; then
     COMFORT_ARGS="$COMFORT_ARGS --alarm-code-required-for-arm $ALARM_CODE_REQUIRED_FOR_ARM"
 fi
 
-bashio::log.info "Starting ALARM_CODE_REQUIRED_FOR_ARM:${ALARM_CODE_REQUIRED_FOR_ARM}"
-
 ## Run Comfort2MQTT program
 bashio::log.info "Starting Comfort to MQTT..."
 exec python /comfort2/comfort2.py $COMFORT_ARGS
