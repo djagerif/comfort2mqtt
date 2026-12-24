@@ -95,7 +95,7 @@ comfort2mqtt/counter<0 to 254> have the following JSON attributes EG.
 *Note:  'State' 1 for On, 0 for Off. State is set to 1 when Value is non-zero. Used for lighting 
         as this indicates On|Off status while Value could indicate brightness
 
-comfort2mqtt/timer<1 to 64> have the following JSON attributes EG.
+comfort2mqtt/timer<1 to 64> , when enabled, have the following JSON attributes EG.
 {
   "Time": "2026-09-12T17:16:54",
   "Name": "Timer01",
@@ -134,9 +134,9 @@ comfort2mqtt/sensor<0 to 31>/set - 16-bit value
 
 ## Home Assistant Configuration (Optional)
 
-The Comfort2MQTT App creates both the `Alarm Control Panel` and the `Bypass Open Zones` button automatically. Manual Sensor creation for these two entities are optional in your `configuration.yaml`.
+The Comfort2MQTT App creates both the `Alarm Control Panel` and the `Bypass Open Zones` buttons automatically. Manual entity creation for these two objects are optional in your `configuration.yaml`.
 
-![information](https://github.com/djagerif/comfort2mqtt/assets/5621764/2d0daafc-8499-4fc8-b93a-29505891087b) It must be noted that Comfort requires the `#` key during arming to acknowledge and bypass any open zones. Because the `Home Assistant Alarm Control Panel` does not have a native `#` key, the `CUSTOM BYPASS` key is utilised for that purpose and send the appropriate `#` keycode (`KD1A`) to Comfort.
+![information](https://github.com/djagerif/comfort2mqtt/assets/5621764/2d0daafc-8499-4fc8-b93a-29505891087b) It must be noted that Comfort requires the `#` key during arming to acknowledge and bypass any open zones. Because the `Home Assistant Alarm Control Panel` does not have a native `#` key, the `CUSTOM BYPASS` key is utilized for that purpose and send the appropriate `#` key-code (`KD1A`) to Comfort.
 
 Sample object configurations are shown below.
 
@@ -260,19 +260,13 @@ Because `Counters` can be used for use cases other than Lights, the `Kitchen Lig
 
 ### Auto-Discovered Objects
 
-When the App is fully configured and running, there will be two new MQTT Devices with several System Entities auto-discovered as per below. The values for these entities are retrieved from both the Comfort system as well as the alarm configuration `CCLX` file. If the `CCLX` file is not present then no object enrichment will be done and default names will be used for entities, especially ZoneWord strings and Object Descriptions. With a valid `CCLX` file loaded these will be used instead.
+When the App is fully configured and running, there will be two new MQTT Devices with several System Entities auto-discovered for each. The values for these entities are retrieved from both the Comfort system as well as the alarm configuration `CCLX` file. If the `CCLX` file is not present then no object enrichment will be done and default names will be used for entities, especially ZoneWord strings and Object Descriptions. With a valid `CCLX` file loaded these will be used instead.
 
 ![image](https://github.com/user-attachments/assets/faeaa08b-c8f6-43db-a946-46ee9762b35b)
 
 #### Timer Support
 
-If you enabled the `Timer Report` object support then all 64 MQTT Timer topics and Home Assistant entities will be created. If the CCLX file has been loaded it will also enrich the Timer Name field with the configured timer CCLX name. TR (Timer Report) command processing is also enabled only when you have enabled Timer support.
-
-## Home Assistant - Bypass Open Zones `#` button
-
-The native Home Assistant `Alarm Control Panel` card does not include a `#` key for Forced Arming with open zones. A new button entity is automatically created that you can add to your dashboard view.
-
-<img width="512" height="125" alt="image" src="https://github.com/user-attachments/assets/c3727058-e498-4b6f-8a72-4b7c28e8cc35" />
+If you enabled the `Timer Report` object support then all 64 MQTT Timer topics and Home Assistant entities will be created. If the CCLX file has been loaded it will also enrich the Timer Name field with the configured timer CCLX name.
 
 
 ## Home Assistant - Alarm State Colours (Optional)
@@ -367,59 +361,13 @@ mode: single
 `2024-06-12 17:45:27 INFO     Refresh Key: 000F8EC8`
 
 
-## Home Assistant - 'Remote ARM Away' Automation (Optional)
+## Home Assistant - 'Remote ARM Away' Automation (Removed)
 
-Local arming Comfort to AWAY mode requires the Entry/Exit door to activate. There is however a way to arm to AWAY mode when the user is not at home, meaning in a Remote location. To arm Comfort without triggering the Entry/Exit door is possible via MQTT only.
-
-If you want to trigger a Remote AWAY_ARM condition you can send the `REM_AWAY_ARM` string to the `comfort2mqtt/alarm/set` topic. Below is a quick Automation you can use to arm to REM_ARM_AWAY.
-
-⚠️ **Note:** Never disarm your security system using insecure MQTT or any other insecure connectivity method. Make sure you use a trusted VPN to connect from the Internet and use MQTT encryption on your local network.
-
-I've used an input_boolean as my test button below. Note that both the MQTT and native Alarm Control Panel methods are shown. The Alarm Control Panel method is shown as optional, without the ability to Remote Away Arm. They are disabled in the Automation.
-
-```
-alias: Alarm Arm Test
-description: ""
-triggers:
-  - trigger: state
-    entity_id:
-      - input_boolean.test_button
-    from: "off"
-    to: "on"
-conditions: []
-actions:
-  - action: mqtt.publish
-    metadata: {}
-    data:
-      qos: 0
-      topic: comfort2mqtt/alarm/set
-      payload: REM_ARM_AWAY
-    enabled: true
-  - action: mqtt.publish
-    metadata: {}
-    data:
-      topic: comfort2mqtt/alarm/set
-      payload: ARM_CUSTOM_BYPASS
-    enabled: true
-  - action: alarm_control_panel.alarm_arm_away
-    metadata: {}
-    data: {}
-    target:
-      entity_id: alarm_control_panel.comfort_alarm
-    enabled: false
-  - action: alarm_control_panel.alarm_arm_custom_bypass
-    metadata: {}
-    data: {}
-    target:
-      entity_id: alarm_control_panel.comfort_alarm
-    enabled: false
-mode: single
-```  
-
+Local arming Comfort to AWAY mode requires the Entry/Exit door to activate. Arming to AWAY mode from a remote location has now been simplified. The previous Automation for Remote Arming has been removed in favor of an auto-generated button that does the same function. See `Auto-Discovered Objects` earlier in this document.
 
 ## Home Assistant - 'Battery Update' Automation (Optional)
 
-The latest Comfort ARM-powered boards can report individual Battery/Charge and DC Supply voltages. Below is an automation you can use to query Comfort every minute for these values. You can safely extend the interval to 15 minutes or more as voltages don't usually change abruptly in a mostly-floating voltage device operation.
+The latest Comfort ARM-powered boards can report individual Battery/Charge and DC Supply voltage queries. Below is an automation you can use to query Comfort every minute for these values. You can safely extend the interval to 15 minutes or more as voltages don't usually change abruptly in a mostly-floating voltage device operation.
 
 ⚠️ **Note:** If you try this on a non-ARM powered mainboard then a warning message will be displayed in the App log as shown below.
 
@@ -440,11 +388,11 @@ Threshold values are internally defined as per below and will output a log messa
 
 **DC Supply Voltage Levels:**
 
-  voltage > 18:       # Criticaly High Voltage
+  voltage > 18:       # Critically High Voltage
 
   voltage > 17:       # High Voltage
 
-  voltage <= 7:       # Criticaly Low Voltage or No Output
+  voltage <= 7:       # Critically Low Voltage or No Output
 
   voltage < 12:       # Low Voltage
 
@@ -505,16 +453,14 @@ The following Cytech Universal Communications Modules (UCM) Ethernet modules are
 
 * [UCM/Eth02] - Obsolete/Does not work. Not all functions work with this module.
 
-* [UCM/Wifi01] - Not Recommended (WiFi) - Firmware 7.176 or later.
+* [UCM/Wifi01] - Does not work. Not all functions work with this module.
 
 * [UCM/Eth03 or Eth03 Mainboard Plug-in] - Recommended (LAN) - Firmware 7.176 or later.
 
-This software _requires_ a fully functional Comfort Ethernet or Wifi configuration with inactivity timeout set to the default value of 2 minutes. The UCM/Wifi is not recommended due to possible connectivity issues that could arise from switching between different AP's or other possible sources of RF noise. For best performance it is recommended to use either the UCM/Eth03 or the onboard Eth03 Plug-in module on the newer CM9001 Comfort Ultra models. Use a good quality CAT5e or better cable between Comfort and your network device.
+This software _requires_ a fully functional Comfort Ethernet configuration with inactivity timeout set to the default value of 2 minutes. Use a good quality CAT5e or better cable between Comfort and your network device.
 
 If your network is segmented using a firewall, or any other similar device, you must ensure all applicable ports are allowed between Home Assistant and Comfort. The default port for the UCM/Eth03 is TCP/1002 which is Port #2 of a UCM/Eth03.
   
-⚠️ The UCM/WiFi uses port TCP/3000 as the default port. Any port may be used as long as there are no overlaps with existing services on the network.
-
 [ha-auto]: https://www.home-assistant.io/docs/mqtt/discovery/
 [ha-mqtt]: https://www.home-assistant.io/integrations/light.mqtt/#brightness-without-on-commands
 [mosquitto]: https://mosquitto.org/
@@ -625,6 +571,10 @@ If your network is segmented using a firewall, or any other similar device, you 
 ### Option: `Set Comfort Time and Date` (Optional)
 
   Comfort Time and Date are updated automatically when you log in and at midnight every day. The default value is `False`.
+
+### Hidden Option: `Alarm Control Panel - Code Required for ARM` (Optional)
+
+  The auto-discovered Alarm Control Panel has an option to force a PIN code on Arming. This is optional and defaults to `False`. To change the behavior set this to `True`. When set to `True` A PIN code is always required for Disarming.
 
 
 ## Support
