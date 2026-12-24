@@ -134,7 +134,7 @@ if [ "${MQTT_LOG_LEVEL}" != "null" ]; then
 fi
 
 if [ "${ALARM_CODE_REQUIRED_FOR_ARM}" != "null" ]; then
-    COMFORT_ARGS="$COMFORT_ARGS --verbosity $ALARM_CODE_REQUIRED_FOR_ARM"
+    COMFORT_ARGS="$COMFORT_ARGS --alarm-code-required-for-arm $ALARM_CODE_REQUIRED_FOR_ARM"
 fi
 
 bashio::log.info "Starting ALARM_CODE_REQUIRED_FOR_ARM:${ALARM_CODE_REQUIRED_FOR_ARM}"
