@@ -95,7 +95,7 @@ comfort2mqtt/counter<0 to 254> have the following JSON attributes EG.
 *Note:  'State' 1 for On, 0 for Off. State is set to 1 when Value is non-zero. Used for lighting 
         as this indicates On|Off status while Value could indicate brightness
 
-comfort2mqtt/timer<1 to 64> have the following JSON attributes EG.
+comfort2mqtt/timer<1 to 64> , when enabled, have the following JSON attributes EG.
 {
   "Time": "2026-09-12T17:16:54",
   "Name": "Timer01",
