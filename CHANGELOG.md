@@ -24,6 +24,8 @@ Update documentation !!!
       command_template: >
         {"action": "{{ action }}", "code": "{{ code }}"}
       ```
+ - Hardware suport for UCM/WiFi reclassified to `Does Not Work` due to some commands not working correctly on this device
+
 ###  Important Note:
 The Comfort Disarm PIN is not stored in the App, it does however appear in the MQTT Broker. Make sure your MQTT Broker is secure and not accessible from the Internet and use Secure MQTT transport where possible. Comfort unfortunately does not have encryption capabilities between Home Assistant and the UCM/Eth03 LAN interface and any communications to/from Comfort is clear text.
 
@@ -37,6 +39,7 @@ The Comfort Disarm PIN is not stored in the App, it does however appear in the M
  - Update MQTT Device `configuration_url`.
  - MQTT Password and Comfort Login ID PIN use environment variables for added security.
  - Internal code cleanup and added security checks.
+ - Remote ARM Automation removed. There is an auto-generated button that does the remote_arm operation.
   
 ### Fixed
  - binary sensor `connection_state` used incorrect sensor domain.
