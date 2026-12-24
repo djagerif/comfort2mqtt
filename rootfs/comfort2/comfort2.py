@@ -989,9 +989,9 @@ class ComfortDI_DialReport(object):
             if self.mode == 0: self.message = "Dial Out Acknowledge Timeout"
             elif self.mode == 1: self.message = "Dial Out Initiated to " + str(dialer_properties[str(self.index)]) if DIALERMAPFILE else "Dial Out Initiated to Index [" + str(self.index) + "]"
             elif self.mode == 2: self.message = "Dial Out Acknowledged"
-            else: self.message = "Unknown Dial Report State or Index"     # Should never happen.
+            else: self.message = "Unknown Dial Report State or Index"       # Should never happen.
         except KeyError:
-            self.message = "Unknown Dial Report State or Index"     # Should never happen.
+            self.message = "Unknown Dial Report State or Index"             # Should never happen.
 
 class ComfortAMSystemAlarmReport(object):
     def __init__(self, data={}):
@@ -3645,10 +3645,8 @@ class Comfort2(mqtt.Client):
                                 self.publish(ALARMMESSAGETOPIC, arMsg.message,qos=1,retain=True)
                                 #logging.info(arMsg.message)        # Removed logging for AR as it duplicates messages.
 
-                            elif line[1:3] == "DI":
+                            elif line[1:3] == "DI":     # Work in progress. Complicated by the Duress Alarm.
                                 diMsg = ComfortDI_DialReport(line[1:])
-                                self.publish(ALARMMESSAGETOPIC, diMsg.message,qos=1,retain=True)
-                                logging.error(diMsg.message) if diMsg.index > 8 or diMsg.mode > 2 else logging.info(diMsg.message)   
 
                             elif line[1:3] == "EX":
                                 exMsg = ComfortEXEntryExitDelayStarted(line[1:])
