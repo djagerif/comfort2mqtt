@@ -21,6 +21,8 @@
 #
 # from xmlrpc import client
 
+from turtle import mode
+
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.exceptions import UnsupportedAlgorithm
@@ -59,6 +61,7 @@ ADDON_SLUG = ''
 ADDON_VERSION = "N/A"
 COMFORT_SERIAL = "00000000"       # Default Serial Number.
 COMFORT_KEY = "00000000"          # Default Refresh Key.
+PIN_RE = re.compile(r"[0-9]{4,6}")
 
 SupportedFirmware = float(7.201)  # Minimum Supported firmware.
 
@@ -356,7 +359,7 @@ group.add_argument(
 
 group.add_argument(
     '--alarm-code-required-for-arm',
-    type=bool, default=False,
+    type=boolean_string, default='false',
     help="Require a PIN to arm the system. [default: 'False']")
 
 group = parser.add_argument_group('Logging options')
@@ -486,7 +489,7 @@ COMFORT_OUTPUTS=int(option.alarm_outputs) if validate_port(option.alarm_outputs,
 COMFORT_RESPONSES=int(option.alarm_responses) if validate_port(option.alarm_responses,0,MAX_RESPONSES) else 0
 COMFORT_TIME=str(option.comfort_time)
 ALARM_TIMERS=str(option.alarm_timers)             # If True then auto-create timer1-64 (COMFORT_ALARM_TIMER) entities.
-ALARM_CODE_REQUIRED_FOR_ARM=str(option.alarm_code_required_for_arm)  # If True then require a PIN to arm the system.
+ALARM_CODE_REQUIRED_FOR_ARM=str(option.alarm_code_required_for_arm).lower() == "true"   # If True then require a PIN to arm the system.
 
 COMFORT_RIO_INPUTS=int(option.alarm_rio_inputs) if validate_port(option.alarm_rio_inputs,0,120) else 0
 COMFORT_RIO_OUTPUTS=int(option.alarm_rio_outputs) if validate_port(option.alarm_rio_outputs,0,120) else 0
@@ -1550,6 +1553,18 @@ class Comfort2(mqtt.Client):
         s = str(value)
         return s[:length] + ("..." if len(s) > length else "")
 
+    def build_pin_code(self, code, code_arm_required, configured_arm_pin):
+        """Returns None if rejected."""
+        if code_arm_required:
+            pin = code                 # what the user typed
+        else:
+            pin = configured_arm_pin   # arm-only user from the config
+
+        if not isinstance(pin, str) or not PIN_RE.fullmatch(pin):
+            return None
+
+        return f"{pin}"
+
     # The callback for when a PUBLISH message is received from the server.
     def on_message(self, client, userdata, msg):    #=0
 
@@ -1575,19 +1590,20 @@ class Comfort2(mqtt.Client):
 
             if self.connected:
                 if msgstr == "ARM_VACATION":
-                    self.comfortsock.sendall(("\x03m!04"+self.comfort_pincode+"\r").encode()) #Local arm to 04 vacation mode. Requires # for open zones
+                    self.comfortsock.sendall(("\x03m!04"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 04 vacation mode. Requires # for open zones
+                    #self.comfortsock.sendall(("\x03m!04"+self.comfort_pincode+"\r").encode()) #Local arm to 04 vacation mode. Requires # for open zones
                     SAVEDTIME = datetime.now()
                     self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
                 elif msgstr == "ARM_HOME":
-                    self.comfortsock.sendall(("\x03m!03"+self.comfort_pincode+"\r").encode()) #Local arm to 03 day mode. Requires # for open zones
+                    self.comfortsock.sendall(("\x03m!03"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 03 day mode. Requires # for open zones
                     SAVEDTIME = datetime.now()
                     #self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
                 elif msgstr == "ARM_NIGHT":
-                    self.comfortsock.sendall(("\x03m!02"+self.comfort_pincode+"\r").encode()) #Local arm to 02 night mode. Requires # for open zones
+                    self.comfortsock.sendall(("\x03m!02"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 02 night mode. Requires # for open zones
                     SAVEDTIME = datetime.now()
                     self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
                 elif msgstr == "ARM_AWAY":
-                    self.comfortsock.sendall(("\x03m!01"+self.comfort_pincode+"\r").encode()) #Local arm to 01 away mode. Requires # for open zones + Exit door
+                    self.comfortsock.sendall(("\x03m!01"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 01 away mode. Requires # for open zones + Exit door
                     SAVEDTIME = datetime.now()
                     self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
                 elif msgstr == "REM_ARM_AWAY":
