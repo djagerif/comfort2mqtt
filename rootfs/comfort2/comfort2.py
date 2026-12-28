@@ -21,8 +21,6 @@
 #
 # from xmlrpc import client
 
-from turtle import mode
-
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.exceptions import UnsupportedAlgorithm
