@@ -31,6 +31,8 @@ from cryptography.hazmat.primitives import serialization
 import defusedxml.ElementTree as ET
 import ssl
 
+from requests.help import info
+
 ssl.SSLContext.set_servername_callback = lambda self, servername, sslctx: None    # Workaround for SSLContext bug in Python 3.11+ when using MQTT over TLS with SNI and Mutual TLS. See https://bugs.python.org/issue43290 and
 
 import os
@@ -74,6 +76,19 @@ upper = 4294967295
 rand_int = lower + secrets.randbelow(upper - lower + 1)
 rand_hex_str = hex(rand_int)
 mqtt_client_id = DOMAIN+"-"+str(rand_hex_str[2:])       # Generate pseudo random client-id each time it starts.
+
+ALLOWED_ALARM_ACTIONS = {
+    "ARM_VACATION",
+    "ARM_HOME",
+    "ARM_NIGHT",
+    "ARM_AWAY",
+    "REM_ARM_AWAY",
+    "PANIC",
+    "FIRE",
+    "ARM_CUSTOM_BYPASS",
+    "DISARM",
+    "comm test",
+}
 
 REFRESHTOPIC = DOMAIN+"/alarm/refresh"                  # Use this topic to refresh objects. Not a full Reload but request Update-All from Addon. Use 'key' for auth.
 BATTERYREFRESHTOPIC = DOMAIN+"/alarm/battery_update"    # Used to request Battery and DC Supply voltage updates. To be used by HA Automation for periodic polling.
@@ -1016,7 +1031,6 @@ class ComfortAMSystemAlarmReport(object):
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
             elif self.alarm == 5: self.message = "Duress"; self.triggered = False     
-            ##elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -1045,7 +1059,6 @@ class ComfortAMSystemAlarmReport(object):
                 ACFail = True
             elif self.alarm == 4: self.message = "Phone Trouble"
             elif self.alarm == 5: self.message = "Duress"; self.triggered = False
-            ##elif self.alarm == 5: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
@@ -1385,28 +1398,23 @@ class Comfort2(mqtt.Client):
         except ValueError:          # JSONDecodeError is a subclass of ValueError
             data = text             # not JSON: treat as a legacy plain-string command
         if isinstance(data, str):
-            return data, ""
-        if isinstance(data, dict):
+            action, code = data, ""
+        elif isinstance(data, dict):
             action = data.get("action")
-            ##code = data.get("code", "")
-            
             code = data.get("code")
             if code is None:
                 code = ""
-            elif not isinstance(code, str):
-                return None, ""
-
-            if code and not re.fullmatch(r"[0-9]{4,6}", code):
-                return None, ""
-
-            if not isinstance(action, str):
-                return None, ""
             if not isinstance(code, str):
-                return None, ""                         # null, numbers, lists, etc.
-            if code and not re.fullmatch(r"[0-9]{4,6}", code):
-                return None, ""                         # not a 4 to 6 digit PIN
-            return action, code
-        return None, ""                                 # numbers, lists, null, etc.
+                return None, ""
+        else:
+            return None, ""
+
+        if not isinstance(action, str) or action not in ALLOWED_ALARM_ACTIONS:
+            return None, ""
+        if code and not re.fullmatch(r"[0-9]{4,6}", code):
+            return None, ""
+
+        return action, code
 
     # The callback for when the client receives a CONNACK response from the server.
     def on_connect(self, client, userdata, flags, rc, properties):
@@ -1462,8 +1470,15 @@ class Comfort2(mqtt.Client):
             else:
                 logger.debug("Not Subscribed to any Zone Outputs")
 
-            for i in ALARMVIRTUALINPUTRANGE: #for virtual inputs #inputs+1 to 128
-                self.subscribe(ALARMINPUTCOMMANDTOPIC % i)
+            #for i in ALARMVIRTUALINPUTRANGE: #for virtual inputs #inputs+1 to 128
+            #    self.subscribe(ALARMINPUTCOMMANDTOPIC % i)
+            topics = [ 
+                (ALARMINPUTCOMMANDTOPIC % i, 0)
+                for i in ALARMVIRTUALINPUTRANGE
+                ]
+            rc, _ = self.subscribe(topics)
+            if rc != mqtt.MQTT_ERR_SUCCESS:
+                logger.error("Failed to subscribe to Zone Input command topics: rc=%s", rc)
 
             logger.debug("Subscribed to %d Zone Inputs", ALARMVIRTUALINPUTRANGE[-1])
 
@@ -1561,7 +1576,7 @@ class Comfort2(mqtt.Client):
             pin = configured_arm_pin   # arm-only user from the config
 
         if not isinstance(pin, str) or not PIN_RE.fullmatch(pin):
-            return None
+            return ""       ## Was None, but changed to empty string to avoid sending None as a PIN code.
 
         return f"{pin}"
 
@@ -1570,6 +1585,7 @@ class Comfort2(mqtt.Client):
 
         global SAVEDTIME
         global COMFORT_KEY
+        global ALARM_CODE_REQUIRED_FOR_ARM
 
         #msgstr = msg.payload.decode()
         msgstr = msg.payload.decode("utf-8", errors="replace")
@@ -1577,8 +1593,8 @@ class Comfort2(mqtt.Client):
         if msg.topic == ALARMCOMMANDTOPIC:
 
             msgstr, code = self.parse_alarm_command(msg.payload)
-            if msgstr == None:
-                logger.debug("Ignoring unusable payload on the alarm command topic.")
+            if ALARM_CODE_REQUIRED_FOR_ARM and (msgstr == None or msgstr == "None"):
+                logger.debug("Malformed Action/Missing or Incorrect Code.")
                 return
 
 #            try:
@@ -1597,7 +1613,7 @@ class Comfort2(mqtt.Client):
                 elif msgstr == "ARM_HOME":
                     self.comfortsock.sendall(("\x03m!03"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 03 day mode. Requires # for open zones
                     SAVEDTIME = datetime.now()
-                    #self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
+                    self.publish(ALARMSTATETOPIC, "arming",qos=2,retain=False)
                 elif msgstr == "ARM_NIGHT":
                     self.comfortsock.sendall(("\x03m!02"+self.build_pin_code(code, ALARM_CODE_REQUIRED_FOR_ARM, self.comfort_pincode)+"\r").encode()) #Local arm to 02 night mode. Requires # for open zones
                     SAVEDTIME = datetime.now()
@@ -3442,6 +3458,7 @@ class Comfort2(mqtt.Client):
 
                             elif line[1:3] == "Z?":                             # Zones/Inputs
                                 zMsg = ComfortZ_ReportAllZones(line[1:])
+                                pending = []
                                 for ipMsgZ in zMsg.inputs:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3464,16 +3481,31 @@ class Comfort2(mqtt.Client):
                                                          "Bypass": BypassCache[ipMsgZ.input]
                                                         })
                                     if ipMsgZ.input <= int(COMFORT_INPUTS):
-                                        self.publish(ALARMINPUTTOPIC % ipMsgZ.input, MQTT_MSG,qos=2,retain=False)
+                                        info = self.publish(ALARMINPUTTOPIC % ipMsgZ.input, MQTT_MSG,qos=2,retain=False)
                                     else:
-                                        self.publish(ALARMINPUTTOPIC % ipMsgZ.input, None,qos=1,retain=False)   #Remove any previously created objects
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                        info = self.publish(ALARMINPUTTOPIC % ipMsgZ.input, None,qos=1,retain=False)   #Remove any previously created objects
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+
+                                for info in pending:                 # After the for loop
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
+
                                 logger.debug("Max. Reported Zones/Inputs: %d", zMsg.max_zones)
                                 if zMsg.max_zones < int(COMFORT_INPUTS):
                                     logger.warning("Max. Reported Zone Inputs of %d is less than the configured value of %s", zMsg.max_zones, COMFORT_INPUTS)
 
                             elif line[1:3] == "z?":                             # SCS/RIO Inputs
                                 zMsg = Comfort_Z_ReportAllZones(line[1:])
+                                pending = []
                                 for ipMsgZ in zMsg.inputs:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3490,10 +3522,20 @@ class Comfort2(mqtt.Client):
                                                          "Bypass": None
                                                         })
                                     if ipMsgZ.input <= 128 + int(COMFORT_RIO_INPUTS):       # test 128 change to 16
-                                        self.publish(ALARMINPUTTOPIC % ipMsgZ.input, MQTT_MSG,qos=2,retain=False)
+                                        info = self.publish(ALARMINPUTTOPIC % ipMsgZ.input, MQTT_MSG,qos=2,retain=False)
                                     else:
-                                        self.publish(ALARMINPUTTOPIC % ipMsgZ.input, None, qos=1, retain=False)     # Remove any previously created objects
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                        info = self.publish(ALARMINPUTTOPIC % ipMsgZ.input, None, qos=1, retain=False)     # Remove any previously created objects
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    pending.append(info)
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                for info in pending:                 
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
 
                                 logger.debug("Max. Reported SCS/RIO Inputs: %d", zMsg.max_zones)
 
@@ -3717,6 +3759,7 @@ class Comfort2(mqtt.Client):
 
                             elif line[1:3] == "Y?":     # Comfort Outputs
                                 yMsg = ComfortY_ReportAllOutputs(line[1:])
+                                pending = []
                                 for opMsgY in yMsg.outputs:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3730,16 +3773,30 @@ class Comfort2(mqtt.Client):
                                                          "State": opMsgY.state
                                                         })
                                     if opMsgY.output <= int(COMFORT_OUTPUTS):
-                                        self.publish(ALARMOUTPUTTOPIC % opMsgY.output, MQTT_MSG,qos=2,retain=False)
+                                        info = self.publish(ALARMOUTPUTTOPIC % opMsgY.output, MQTT_MSG,qos=2,retain=False)
                                     else:
-                                        self.publish(ALARMOUTPUTTOPIC % opMsgY.output, None,qos=1,retain=True)     # Remove any previously created objects if ever create with retain = True
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                        info = self.publish(ALARMOUTPUTTOPIC % opMsgY.output, None,qos=1,retain=True)     # Remove any previously created objects if ever create with retain = True
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                for info in pending:                 
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
+
+
                                 logger.debug("Max. Reported Outputs: %d", yMsg.max_zones)
                                 if yMsg.max_zones < int(COMFORT_OUTPUTS):
                                     logger.warning("Max. Reported Outputs of %d is less than the configured value of %s", yMsg.max_zones, COMFORT_OUTPUTS)
 
                             elif line[1:3] == "y?":     # SCS/RIO Outputs
                                 yMsg = Comfort_Y_ReportAllOutputs(line[1:])
+                                pending = []
                                 for opMsgY in yMsg.outputs:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3753,15 +3810,27 @@ class Comfort2(mqtt.Client):
                                                          "State": opMsgY.state
                                                         })
                                     if opMsgY.output <= 128 + int(COMFORT_RIO_OUTPUTS):
-                                        self.publish(ALARMOUTPUTTOPIC % opMsgY.output, MQTT_MSG,qos=2,retain=False)
+                                        info = self.publish(ALARMOUTPUTTOPIC % opMsgY.output, MQTT_MSG,qos=2,retain=False)
                                     else:
-                                        self.publish(ALARMOUTPUTTOPIC % opMsgY.output, None,qos=1,retain=True)     # Remove any previously created objects
-                                    time.sleep(0.01)    # 10mS delay between commands 
+                                        info = self.publish(ALARMOUTPUTTOPIC % opMsgY.output, None,qos=1,retain=True)     # Remove any previously created objects
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                for info in pending:                 
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
 
                                 logger.debug("Max. Reported SCS/RIO Outputs: %d", yMsg.max_zones)
 
                             elif line[1:5] == "r?00":
                                 cMsg = Comfort_R_ReportAllSensors(line[1:])
+                                pending = []
                                 for cMsgr in cMsg.counters:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3773,11 +3842,24 @@ class Comfort2(mqtt.Client):
                                                          "Value": cMsgr.value,
                                                          "State": cMsgr.state
                                                         })
-                                    self.publish(ALARMCOUNTERINPUTRANGE % cMsgr.counter, MQTT_MSG,qos=2,retain=False)
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                    info = self.publish(ALARMCOUNTERINPUTRANGE % cMsgr.counter, MQTT_MSG,qos=2,retain=False)
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+
+                                for info in pending:                 # After the for loop
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
 
                             elif line[1:5] == "r?01":
                                 sMsg = Comfort_R_ReportAllSensors(line[1:])
+                                pending = []
                                 for sMsgr in sMsg.sensors:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
                                     try:
@@ -3789,10 +3871,22 @@ class Comfort2(mqtt.Client):
                                                          "Name": _name,
                                                          "Value": sMsgr.value
                                                         })
-                                    self.publish(ALARMSENSORTOPIC % sMsgr.sensor, MQTT_MSG,qos=2,retain=False)
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                    info = self.publish(ALARMSENSORTOPIC % sMsgr.sensor, MQTT_MSG,qos=2,retain=False)
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                for info in pending:                 
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
 
                             elif (line[1:3] == "f?") and (len(line) == 69):
+                                pending = []
                                 fMsg = Comfortf_ReportAllFlags(line[1:])
                                 for fMsgf in fMsg.flags:
                                     _time = datetime.now().replace(microsecond=0).isoformat()
@@ -3805,8 +3899,20 @@ class Comfort2(mqtt.Client):
                                                          "Name": _name,
                                                          "State": fMsgf.state
                                                         })
-                                    self.publish(ALARMFLAGTOPIC % fMsgf.flag, MQTT_MSG,qos=2,retain=False)
-                                    time.sleep(0.01)    # 10mS delay between commands
+                                    ##time.sleep(0.01)    # 10mS delay between commands
+                                    ## Testing new method looking at MQTT publish acknowledgement to avoid flooding the broker with messages. 27/12/2026
+                                    info = self.publish(ALARMFLAGTOPIC % fMsgf.flag, MQTT_MSG,qos=2,retain=False)
+                                    pending.append(info)
+
+                                    if len(pending) >= 5:
+                                        oldest = pending.pop(0)
+                                        oldest.wait_for_publish(timeout=10)
+                                        if not oldest.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                for info in pending:                 
+                                    info.wait_for_publish(timeout=10)
+                                    if not info.is_published():
+                                        raise TimeoutError("MQTT publish was not acknowledged in time")
 
                             elif (line[1:3] == "b?"):   # and (len(line) == 69):
                                 bMsg = ComfortB_ReportAllBypassZones(line[1:])
