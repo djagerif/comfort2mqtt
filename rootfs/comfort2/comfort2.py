@@ -1368,6 +1368,10 @@ class Comfort2(mqtt.Client):
         self.username_pw_set(mqtt_username, mqtt_password)
         self.version = mqtt_version
         self.ha_monitor = HAEventLogger()
+        self._timer_publish_queue = []
+        self._timer_publish_mid = None
+        self._timer_publish_topic = None
+        self._timer_publish_lock = threading.Lock()
 
     def handler(self, signum, frame):                 # Ctrl-Z Keyboard Interrupt
         logger.debug('SIGTSTP (Ctrl-Z) intercepted')
@@ -1830,7 +1834,39 @@ class Comfort2(mqtt.Client):
         return hex(swapped_value)[2:].upper().zfill(4)
 
     def on_publish(self, client, obj, mid, reason_codes, properties):
-        pass
+        with self._timer_publish_lock:
+            if mid != self._timer_publish_mid:
+                return
+
+            topic = self._timer_publish_topic
+            self._timer_publish_mid = None
+            self._timer_publish_topic = None
+
+            if reason_codes.is_failure:
+                logger.error("MQTT rejected timer publish to %s: %s", topic, reason_codes)
+                self._timer_publish_queue.clear()
+                return
+
+            self._publish_next_timer_locked()
+
+    def enqueue_timer_publishes(self, publishes):
+        with self._timer_publish_lock:
+            self._timer_publish_queue.extend(publishes)
+            self._publish_next_timer_locked()
+
+    def _publish_next_timer_locked(self):
+        if self._timer_publish_mid is not None or not self._timer_publish_queue:
+            return
+
+        topic, payload, qos, retain = self._timer_publish_queue.pop(0)
+        info = self.publish(topic, payload, qos=qos, retain=retain)
+        if info.rc != mqtt.MQTT_ERR_SUCCESS:
+            logger.error("Unable to queue timer publish to %s: rc=%s", topic, info.rc)
+            self._timer_publish_queue.clear()
+            return
+
+        self._timer_publish_mid = info.mid
+        self._timer_publish_topic = topic
 
     def on_subscribe(self, client, userdata, mid, reason_codes, properties):
         for sub_result in reason_codes:
@@ -2098,8 +2134,8 @@ class Comfort2(mqtt.Client):
                 time.sleep(0.1)
                 self.UpdateBatteryStatus()
 
-            #Timers can get very busy. 64 running timers sends lots of MQTT messages. Do not process TR commands unless enabled.
-            if ALARM_TIMERS.strip().lower() == 'true':       #Create all timers on first login if ALARM_TIMERS is set to True. This will overwrite any existing timers.
+            timer_publishes = []
+            if ALARM_TIMERS.strip().lower() == 'true':
                 for timer_number in COMFORT_TIMERRANGE:
                     _time = datetime.now().replace(microsecond=0).isoformat()
                     try:
@@ -2112,12 +2148,12 @@ class Comfort2(mqtt.Client):
                                          "value": 0,
                                          "state": 0
                                         })
-                    self.publish(COMFORTTIMERSTOPIC % timer_number, MQTT_MSG,qos=2,retain=False)
-                    time.sleep(0.01)    # 10mS delay between commands
-            else:       #Cleanup all timers on first login if ALARM_TIMERS is set to False. This will overwrite any existing timers.
+                    timer_publishes.append((COMFORTTIMERSTOPIC % timer_number, MQTT_MSG, 2, False))
+            else:
                 for timer_number in COMFORT_TIMERRANGE:
-                    self.publish(COMFORTTIMERSTOPIC % timer_number, None, qos=2, retain=True)
-                    time.sleep(0.1)
+                    timer_publishes.append((COMFORTTIMERSTOPIC % timer_number, None, 2, True))
+
+            self.enqueue_timer_publishes(timer_publishes)
 
     def UpdateBatteryStatus(self):
         global device_properties
@@ -2649,6 +2685,7 @@ class Comfort2(mqtt.Client):
                         }
         
         if BROKERCONNECTED == True:
+            timer_publishes = []
             if ALARM_TIMERS.strip().lower() == 'true':
 
                 for timer_number in COMFORT_TIMERRANGE:
@@ -2683,8 +2720,7 @@ class Comfort2(mqtt.Client):
                                         })
 
                     
-                    self.publish(discoverytopic, MQTT_MSG, qos=2, retain=True)      # Retain auto-generated timer entities.
-                    time.sleep(0.1)
+                    timer_publishes.append((discoverytopic, MQTT_MSG, 2, True))
                     ##discoverytopic = "homeassistant/binary_sensor/comfort2mqtt/timer" + str(timer_number) + "_running/config"
 
 ##                                          "json_attributes_template": "{% set v = value_json.value | int(0) %}{% set d = ('%d:%02d:%02d' | format(v // 3600, (v % 3600) // 60, v % 60)) if v >= 3600 else ('%d:%02d' | format(v // 60, v % 60)) %}{{ dict(value_json, display=d) | tojson }}",
@@ -2713,11 +2749,12 @@ class Comfort2(mqtt.Client):
             else:   # Cleanup any existing timers if ALARM_TIMERS is set to False. This will overwrite any existing timers.
                 for timer_number in COMFORT_TIMERRANGE:
                     discoverytopic = "homeassistant/sensor/comfort2mqtt/timer" + str(timer_number) + "/config"
-                    self.publish(discoverytopic, None, qos=2, retain=True)
-                    time.sleep(0.1)
+                    timer_publishes.append((discoverytopic, None, 2, True))
                     ##discoverytopic = "homeassistant/binary_sensor/comfort2mqtt/timer" + str(timer_number) + "/config"
                     ##self.publish(discoverytopic, None, qos=2, retain=True)
                     ##time.sleep(0.1)
+
+            self.enqueue_timer_publishes(timer_publishes)
 
     def check_string(self, s):
 
