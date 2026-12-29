@@ -40,6 +40,7 @@ The Comfort Disarm PIN is not stored in the App, it does however appear in the M
  - MQTT Password and Comfort Login ID PIN use environment variables for added security.
  - Internal code cleanup and added security checks.
  - Remote ARM Automation removed. There is an auto-generated button that does the remote_arm operation.
+ - Code refactoring to improve initial synchronization speed on login.
   
 ### Fixed
  - binary sensor `connection_state` used incorrect sensor domain.

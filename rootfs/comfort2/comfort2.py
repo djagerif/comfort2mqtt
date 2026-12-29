@@ -1031,19 +1031,19 @@ class ComfortAMSystemAlarmReport(object):
             elif self.alarm == 5: self.message = "Duress"; self.triggered = False     
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
-            elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter) if not USERMAPFILE else "Security Off, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
-            elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter) if not USERMAPFILE else "System Armed, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
+            elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 10: self.message = "Tamper "+str(self.parameter)
             elif self.alarm == 12: self.message = "Entry Warning, Zone "+str(self.parameter)+" ("+str(input_properties[str(self.parameter)]['Name'])+")"; self.triggered = False
             elif self.alarm == 13: self.message = "Alarm Abort"; self.triggered = False
             elif self.alarm == 14: self.message = "Siren Tamper"
             elif self.alarm == 15: self.message = "Bypass, Zone "+str(self.parameter)+" ("+str(input_properties[str(self.parameter)]['Name'])+")"; self.triggered = False
-            elif self.alarm == 17: self.message = "Dial Test, User "+str(self.parameter) if not USERMAPFILE else "Dial Test, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 17: self.message = "Dial Test, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 19: self.message = "Entry Alert, Zone "+str(self.parameter)+" ("+str(input_properties[str(self.parameter)]['Name'])+")"; self.triggered = False
             elif self.alarm == 20: self.message = "Fire"
             elif self.alarm == 21: self.message = "Panic"
             elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter)
-            elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter) if not USERMAPFILE else "New Message, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 24: self.message = "Doorbell "+str(self.parameter); self.triggered = False
             elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter)
             elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter)
@@ -1059,19 +1059,19 @@ class ComfortAMSystemAlarmReport(object):
             elif self.alarm == 5: self.message = "Duress"; self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
             elif self.alarm == 7: self.message = "Family Care"
-            elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter) if not USERMAPFILE else "Security Off, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
-            elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter) if not USERMAPFILE else "System Armed, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
+            elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 10: self.message = "Tamper "+str(self.parameter)
             elif self.alarm == 12: self.message = "Entry Warning, Zone "+str(self.parameter); self.triggered = False
             elif self.alarm == 13: self.message = "Alarm Abort"; self.triggered = False
             elif self.alarm == 14: self.message = "Siren Tamper"
             elif self.alarm == 15: self.message = "Bypass, Zone "+str(self.parameter); self.triggered = False
-            elif self.alarm == 17: self.message = "Dial Test, User "+str(self.parameter) if not USERMAPFILE else "Dial Test, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 17: self.message = "Dial Test, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 19: self.message = "Entry Alert, Zone "+str(self.parameter); self.triggered = False
             elif self.alarm == 20: self.message = "Fire"
             elif self.alarm == 21: self.message = "Panic"
             elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter)
-            elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter) if not USERMAPFILE else "New Message, User "+str(self.parameter) + " (" + user_properties[str(self.parameter)] + ")"; self.triggered = False
+            elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 24: self.message = "Doorbell "+str(self.parameter); self.triggered = False
             elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter)
             elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter)
