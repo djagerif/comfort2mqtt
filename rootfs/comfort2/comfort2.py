@@ -83,7 +83,6 @@ ALLOWED_ALARM_ACTIONS = {
     "REM_ARM_AWAY",
     "PANIC",
     "FIRE",
-    "ARM_CUSTOM_BYPASS",
     "DISARM",
     "comm test",
 }
@@ -1635,9 +1634,9 @@ class Comfort2(mqtt.Client):
                 elif msgstr == "FIRE":
                     self.comfortsock.sendall(("\x03KD11\r").encode())                          #Instant FIRE Alarm
                     SAVEDTIME = datetime.now()
-                elif msgstr == "ARM_CUSTOM_BYPASS":
-                    self.comfortsock.sendall("\x03KD1A\r".encode())                            #Send 'ENT' key code (KD1A) to bypass open zones.
-                    SAVEDTIME = datetime.now()
+##                elif msgstr == "ARM_CUSTOM_BYPASS":   # Removed 2026/12/30.
+##                    self.comfortsock.sendall("\x03KD1A\r".encode())   #Send 'ENT' key code (KD1A) to bypass open zones.
+##                    SAVEDTIME = datetime.now()
 #                elif msgstr == "DISARM":
 #                    #self.comfortsock.sendall(("\x03m!00"+self.comfort_pincode+"\r").encode()) #Local arm to 00. disarm mode.
 #                    self.comfortsock.sendall(("\x03m!00"+code+"\r").encode()) #Local arm to 00 using PIN entered via Home Assistant keypad.
@@ -2405,7 +2404,7 @@ class Comfort2(mqtt.Client):
                             })
         self.publish(discoverytopic, MQTT_MSG, qos=2, retain=False)
         time.sleep(0.1)
-## Old command_template below was not compatible with Home Assistant 2023.10 and above. It has been replaced with a new command_template that includes a default value for the code field.        
+## Old command_template was not compatible with Home Assistant 2023.10 and above. It has been replaced with a new command_template that includes a default value for the code field.        
 ##  "command_template": "{\"action\": {{ action | tojson }}, \"code\": {{ (code or null) | tojson }}}",
         discoverytopic = "homeassistant/alarm_control_panel/comfort2mqtt/config"
         MQTT_MSG=json.dumps({"name": "Alarm Control Panel",
@@ -2423,8 +2422,7 @@ class Comfort2(mqtt.Client):
                                  "arm_home",
                                  "arm_away",
                                  "arm_night",
-                                 "arm_vacation",
-                                 "arm_custom_bypass"
+                                 "arm_vacation"
                                 ],
                              "code_arm_required": ALARM_CODE_REQUIRED_FOR_ARM,
                              "code_disarm_required": "True",
