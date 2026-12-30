@@ -1021,15 +1021,16 @@ class ComfortAMSystemAlarmReport(object):
         low_battery = ['','Slave 1','Slave 2','Slave 3','Slave 4','Slave 5','Slave 6','Slave 7']
         if ZONEMAPFILE:
             if self.alarm == 0: self.message = "Intruder, Zone "+str(self.parameter)+" ("+ str(input_properties[str(self.parameter)]['Name'])+")"
-            elif self.alarm == 1: self.message = str(input_properties[str(self.parameter)]['Name'])+" Trouble"
-            elif self.alarm == 2: self.message = "Low Battery - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
+            elif self.alarm == 1: self.message = str(input_properties[str(self.parameter)]['Name'])+" Trouble"; self.triggered = False
+            elif self.alarm == 2: self.message = "Low Battery - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)]); self.triggered = False
             elif self.alarm == 3: 
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
-            elif self.alarm == 4: self.message = "Phone Trouble"
-            elif self.alarm == 5: self.message = "Duress"; self.triggered = False     
+                self.triggered = False
+            elif self.alarm == 4: self.message = "Phone Trouble"; self.triggered = False
+            elif self.alarm == 5: self.message = "Duress"; self.triggered = False     # Set to False as this is not a triggered alarm, but a user action.
             elif self.alarm == 6: self.message = "Arm Failure"
-            elif self.alarm == 7: self.message = "Family Care"
+            elif self.alarm == 7: self.message = "Family Care"; self.triggered = False
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 10: self.message = "Tamper "+str(self.parameter)
@@ -1041,23 +1042,24 @@ class ComfortAMSystemAlarmReport(object):
             elif self.alarm == 19: self.message = "Entry Alert, Zone "+str(self.parameter)+" ("+str(input_properties[str(self.parameter)]['Name'])+")"; self.triggered = False
             elif self.alarm == 20: self.message = "Fire"
             elif self.alarm == 21: self.message = "Panic"
-            elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter)
+            elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter); self.triggered = False
             elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 24: self.message = "Doorbell "+str(self.parameter); self.triggered = False
-            elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter)
-            elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter)
+            elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter); self.triggered = False
+            elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter); self.triggered = False
             else: self.message = "Unknown("+str(self.alarm)+")"
         else:
             if self.alarm == 0: self.message = "Intruder, Zone "+str(self.parameter)
-            elif self.alarm == 1: self.message = "Zone "+str(self.parameter)+" Trouble"
-            elif self.alarm == 2: self.message = "Low Battery - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
+            elif self.alarm == 1: self.message = "Zone "+str(self.parameter)+" Trouble"; self.triggered = False
+            elif self.alarm == 2: self.message = "Low Battery - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)]); self.triggered = False
             elif self.alarm == 3: 
                 self.message = "Power Failure - "+('Main' if self.parameter == 1 else low_battery[(self.parameter - 32)])
                 ACFail = True
-            elif self.alarm == 4: self.message = "Phone Trouble"
+                self.triggered = False
+            elif self.alarm == 4: self.message = "Phone Trouble"; self.triggered = False
             elif self.alarm == 5: self.message = "Duress"; self.triggered = False
             elif self.alarm == 6: self.message = "Arm Failure"
-            elif self.alarm == 7: self.message = "Family Care"
+            elif self.alarm == 7: self.message = "Family Care"; self.triggered = False
             elif self.alarm == 8: self.message = "Security Off, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 9: self.message = "System Armed, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 10: self.message = "Tamper "+str(self.parameter)
@@ -1069,11 +1071,11 @@ class ComfortAMSystemAlarmReport(object):
             elif self.alarm == 19: self.message = "Entry Alert, Zone "+str(self.parameter); self.triggered = False
             elif self.alarm == 20: self.message = "Fire"
             elif self.alarm == 21: self.message = "Panic"
-            elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter)
+            elif self.alarm == 22: self.message = "GSM Trouble "+str(self.parameter); self.triggered = False
             elif self.alarm == 23: self.message = "New Message, User "+str(self.parameter); self.triggered = False
             elif self.alarm == 24: self.message = "Doorbell "+str(self.parameter); self.triggered = False
-            elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter)
-            elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter)
+            elif self.alarm == 25: self.message = "Comms Failure RS485 id "+str(self.parameter); self.triggered = False
+            elif self.alarm == 26: self.message = "Signin Tamper "+str(self.parameter); self.triggered = False
             else: self.message = "Unknown("+str(self.alarm)+")"
 
 class ComfortALSystemAlarmReport(object):
