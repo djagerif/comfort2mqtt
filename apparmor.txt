@@ -20,6 +20,7 @@ profile comfort2mqtt flags=(attach_disconnected,mediate_deleted) {
   /etc/cont-finish.d/** rwix,
   /run/{,**} rwk,
   /dev/tty rw,
+  /usr/local/bin/python3* rix,
 
   # Data access
   /data/** rw,
