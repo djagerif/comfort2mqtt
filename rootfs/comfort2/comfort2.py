@@ -3525,14 +3525,17 @@ class Comfort2(mqtt.Client):
 
                                     if len(pending) >= 5:
                                         oldest = pending.pop(0)
-                                        oldest.wait_for_publish(timeout=10)
-                                        if not oldest.is_published():
-                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                        try:
+                                            oldest.wait_for_publish(timeout=10)
+                                            if not oldest.is_published():
+                                                logger.warning("MQTT publish not confirmed within 10s (mid=%s)", oldest.mid)
+                                        except (RuntimeError, ValueError) as err:
+                                            logger.warning("MQTT publish failed (mid=%s): %s", oldest.mid, err)
 
                                 for info in pending:                 # After the for loop
                                     info.wait_for_publish(timeout=10)
                                     if not info.is_published():
-                                        raise TimeoutError("MQTT publish was not acknowledged in time")
+                                        logger.warning("MQTT publish not confirmed within 10s (mid=%s)", info.mid)
 
                                 logger.debug("Max. Reported Zones/Inputs: %d", zMsg.max_zones)
                                 if zMsg.max_zones < int(COMFORT_INPUTS):
@@ -3564,13 +3567,19 @@ class Comfort2(mqtt.Client):
                                     pending.append(info)
                                     if len(pending) >= 5:
                                         oldest = pending.pop(0)
-                                        oldest.wait_for_publish(timeout=10)
-                                        if not oldest.is_published():
-                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                        try:
+                                            oldest.wait_for_publish(timeout=10)
+                                            if not oldest.is_published():
+                                                raise TimeoutError("MQTT publish was not acknowledged in time")
+                                        except (RuntimeError, ValueError) as err:
+                                            logger.warning("MQTT publish failed (mid=%s): %s", oldest.mid, err)
                                 for info in pending:                 
-                                    info.wait_for_publish(timeout=10)
-                                    if not info.is_published():
-                                        raise TimeoutError("MQTT publish was not acknowledged in time")
+                                    try:
+                                        info.wait_for_publish(timeout=10)
+                                        if not info.is_published():
+                                            raise TimeoutError("MQTT publish was not acknowledged in time")
+                                    except (RuntimeError, ValueError) as err:
+                                        logger.warning("MQTT publish failed (mid=%s): %s", info.mid, err)
 
                                 logger.debug("Max. Reported SCS/RIO Inputs: %d", zMsg.max_zones)
 
