@@ -1666,7 +1666,6 @@ class Comfort2(mqtt.Client):
 
         elif msg.topic.startswith(DOMAIN) and msg.topic.endswith("/bypass_open_zones"):
             # Check if Alarm is in Arming state else ignore the '#' key.
-            #msgstr_cleaned = msgstr[0] if msgstr else '1'
             if ALARMSTATUS == "pending":
                 logger.info("Force Arming with Open Zones.")
                 self.comfortsock.sendall("\x03KD1A\r".encode())    #Send 'ENT' key code (KD1A) when arming with open zones. This is required for Comfort to arm with open zones.
@@ -3361,7 +3360,9 @@ class Comfort2(mqtt.Client):
                             continue
 
                         if line[1:] != "cc00": #and not line[1:].startswith("D?00"):      # D?00 replies might not be used - wait Cytech command inclusion.
-                            logger.debug(line[1:])  	    # Print all responses in DEBUG mode only. Print all received Comfort commands except keepalives.
+                            # Only log commands if Broker is online.
+                            if BROKERCONNECTED:
+                                logger.debug(line[1:])  	    # Print all responses in DEBUG mode only. Print all received Comfort commands except keepalives.
 
                             if datetime.now() > SAVEDTIME + TIMEOUT:            #
                                 self.comfortsock.sendall("\x03cc00\r".encode()) #echo command for keepalive
