@@ -4,7 +4,7 @@ version: "1.6.4"
 slug: "comfort2mqtt"
 init: false
 startup: application
-apparmor: true
+apparmor: false
 panel_icon: "mdi:alarm-panel-outline"
 url: https://github.com/djagerif/comfort2mqtt
 #hassio_api: true
